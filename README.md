@@ -8,7 +8,7 @@ WordPress plugin that lets customers join a waitlist for out-of-stock WooCommerc
 - **Repository:** https://github.com/olivierbigras/Oli-Back-in-Stock-Notifications
 - **License:** GPLv2 or later
 - **Requires:** WordPress 6.5+, WooCommerce 9.0+, PHP 7.4+
-- **Tested:** WordPress 7.1, WooCommerce 11.2
+- **Tested:** WordPress 7.2, WooCommerce 11.4
 
 Install the plugin at the repository root (this folder is the plugin).
 

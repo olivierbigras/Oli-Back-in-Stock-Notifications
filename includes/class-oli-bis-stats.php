@@ -51,7 +51,11 @@ class Oli_BIS_Stats {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$table} (stat_date, {$column}) VALUES (%s, %d) ON DUPLICATE KEY UPDATE {$column} = {$column} + %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'INSERT INTO %i (stat_date, %i) VALUES (%s, %d) ON DUPLICATE KEY UPDATE %i = %i + %d',
+				$table,
+				$column,
+				$column,
+				$column,
 				$date,
 				$amount,
 				$amount
@@ -73,7 +77,8 @@ class Oli_BIS_Stats {
 		$from  = gmdate( 'Y-m-d', time() - ( absint( $days ) * DAY_IN_SECONDS ) );
 		$row   = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT COALESCE(SUM(signups),0) AS signups, COALESCE(SUM(notifications),0) AS notifications, COALESCE(SUM(conversions),0) AS conversions FROM {$table} WHERE stat_date >= %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT COALESCE(SUM(signups),0) AS signups, COALESCE(SUM(notifications),0) AS notifications, COALESCE(SUM(conversions),0) AS conversions FROM %i WHERE stat_date >= %s',
+				$table,
 				$from
 			),
 			ARRAY_A
@@ -100,7 +105,8 @@ class Oli_BIS_Stats {
 		$from  = gmdate( 'Y-m-d', time() - ( absint( $days ) * DAY_IN_SECONDS ) );
 		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT stat_date, signups, notifications, conversions FROM {$table} WHERE stat_date >= %s ORDER BY stat_date ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT stat_date, signups, notifications, conversions FROM %i WHERE stat_date >= %s ORDER BY stat_date ASC',
+				$table,
 				$from
 			),
 			ARRAY_A
@@ -141,10 +147,15 @@ class Oli_BIS_Stats {
 
 		$table = Oli_BIS_Repository::table();
 		$limit = absint( $limit );
-		$sql   = "SELECT product_id, variation_id, COUNT(*) AS total FROM {$table} WHERE status IN ('active','queued') GROUP BY product_id, variation_id ORDER BY total DESC LIMIT {$limit}";
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT product_id, variation_id, COUNT(*) AS total FROM %i WHERE status IN ('active','queued') GROUP BY product_id, variation_id ORDER BY total DESC LIMIT %d",
+				$table,
+				$limit
+			),
+			ARRAY_A
+		);
 
 		return is_array( $rows ) ? $rows : array();
 	}
@@ -161,10 +172,15 @@ class Oli_BIS_Stats {
 
 		$table = Oli_BIS_Repository::table();
 		$limit = absint( $limit );
-		$sql   = "SELECT product_id, variation_id, MIN(created_at) AS first_signup, COUNT(*) AS total FROM {$table} WHERE status IN ('active','queued') GROUP BY product_id, variation_id ORDER BY first_signup ASC LIMIT {$limit}";
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$rows = $wpdb->get_results( $sql, ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT product_id, variation_id, MIN(created_at) AS first_signup, COUNT(*) AS total FROM %i WHERE status IN ('active','queued') GROUP BY product_id, variation_id ORDER BY first_signup ASC LIMIT %d",
+				$table,
+				$limit
+			),
+			ARRAY_A
+		);
 
 		return is_array( $rows ) ? $rows : array();
 	}

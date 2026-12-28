@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.4 - 2026-12-27
+
+### Changed
+
+- Tested up to WordPress 7.2 and WooCommerce 11.4
+- Database queries pass table and column names through `$wpdb->prepare()` identifier placeholders (`%i`)
+- Removed the discouraged `load_plugin_textdomain()` call; WordPress loads the bundled and WordPress.org translations automatically
+- WordPress.org readme rewritten (English, SEO)
+
 ## 0.1.3 - 2026-10-21
 
 ### Fixed

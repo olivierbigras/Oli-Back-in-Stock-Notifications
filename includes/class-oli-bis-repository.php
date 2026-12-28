@@ -39,7 +39,7 @@ class Oli_BIS_Repository {
 
 		$table = self::table();
 		$row   = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", absint( $id ) ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, absint( $id ) ),
 			ARRAY_A
 		);
 
@@ -61,7 +61,8 @@ class Oli_BIS_Repository {
 		$table = self::table();
 		$row   = $wpdb->get_row( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE email = %s AND product_id = %d AND variation_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT * FROM %i WHERE email = %s AND product_id = %d AND variation_id = %d',
+				$table,
 				self::normalize_email( $email ),
 				absint( $product_id ),
 				absint( $variation_id )
@@ -259,7 +260,8 @@ class Oli_BIS_Repository {
 		$table = self::table();
 		$count = (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE (product_id = %d OR variation_id = %d) AND status IN ('active','pending','queued')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT COUNT(*) FROM %i WHERE (product_id = %d OR variation_id = %d) AND status IN ('active','pending','queued')",
+				$table,
 				$product_id,
 				$product_id
 			)
@@ -286,7 +288,8 @@ class Oli_BIS_Repository {
 		$table = self::table();
 		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE product_id = %d AND variation_id = %d AND status = %s ORDER BY id ASC LIMIT %d OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT * FROM %i WHERE product_id = %d AND variation_id = %d AND status = %s ORDER BY id ASC LIMIT %d OFFSET %d',
+				$table,
 				absint( $product_id ),
 				absint( $variation_id ),
 				'active',
@@ -323,7 +326,8 @@ class Oli_BIS_Repository {
 
 		return (int) $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE product_id = %d AND variation_id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT COUNT(*) FROM %i WHERE product_id = %d AND variation_id = %d AND status = %s',
+				$table,
 				absint( $product_id ),
 				absint( $variation_id ),
 				'active'
@@ -345,53 +349,67 @@ class Oli_BIS_Repository {
 		$page     = max( 1, absint( isset( $args['page'] ) ? $args['page'] : 1 ) );
 		$per_page = max( 1, min( 200, absint( isset( $args['per_page'] ) ? $args['per_page'] : 20 ) ) );
 		$offset   = ( $page - 1 ) * $per_page;
-		$where    = array( '1=1' );
-		$values   = array();
+		// Optional filters use fixed predicates: an empty value disables the condition.
+		$status     = ! empty( $args['status'] ) ? sanitize_key( $args['status'] ) : '';
+		$product_id = ! empty( $args['product_id'] ) ? absint( $args['product_id'] ) : 0;
+		$user_id    = ! empty( $args['user_id'] ) ? absint( $args['user_id'] ) : 0;
+		$email      = ! empty( $args['email'] ) ? self::normalize_email( $args['email'] ) : '';
+		$like       = ! empty( $args['search'] ) ? '%' . $wpdb->esc_like( sanitize_text_field( $args['search'] ) ) . '%' : '';
 
-		if ( ! empty( $args['status'] ) ) {
-			$where[]  = 'status = %s';
-			$values[] = sanitize_key( $args['status'] );
-		}
+		$filters = array(
+			$status,
+			$status,
+			$product_id,
+			$product_id,
+			$product_id,
+			$user_id,
+			$user_id,
+			$email,
+			$email,
+			$like,
+			$like,
+		);
 
-		if ( ! empty( $args['product_id'] ) ) {
-			$where[]  = '(product_id = %d OR variation_id = %d)';
-			$values[] = absint( $args['product_id'] );
-			$values[] = absint( $args['product_id'] );
-		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$total = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE (%s = "" OR status = %s) AND (%d = 0 OR product_id = %d OR variation_id = %d) AND (%d = 0 OR user_id = %d) AND (%s = "" OR email = %s) AND (%s = "" OR email LIKE %s)',
+				$table,
+				$filters[0],
+				$filters[1],
+				$filters[2],
+				$filters[3],
+				$filters[4],
+				$filters[5],
+				$filters[6],
+				$filters[7],
+				$filters[8],
+				$filters[9],
+				$filters[10]
+			)
+		);
 
-		if ( ! empty( $args['user_id'] ) ) {
-			$where[]  = 'user_id = %d';
-			$values[] = absint( $args['user_id'] );
-		}
-
-		if ( ! empty( $args['email'] ) ) {
-			$where[]  = 'email = %s';
-			$values[] = self::normalize_email( $args['email'] );
-		}
-
-		if ( ! empty( $args['search'] ) ) {
-			$like     = '%' . $wpdb->esc_like( sanitize_text_field( $args['search'] ) ) . '%';
-			$where[]  = 'email LIKE %s';
-			$values[] = $like;
-		}
-
-		$where_sql = implode( ' AND ', $where );
-		$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}";
-		$list_sql  = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY id DESC LIMIT %d OFFSET %d";
-
-		if ( ! empty( $values ) ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$total    = (int) $wpdb->get_var( $wpdb->prepare( $count_sql, $values ) );
-			$values[] = $per_page;
-			$values[] = $offset;
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$rows = $wpdb->get_results( $wpdb->prepare( $list_sql, $values ), ARRAY_A );
-		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$total = (int) $wpdb->get_var( $count_sql );
-			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$rows = $wpdb->get_results( $wpdb->prepare( $list_sql, $per_page, $offset ), ARRAY_A );
-		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE (%s = "" OR status = %s) AND (%d = 0 OR product_id = %d OR variation_id = %d) AND (%d = 0 OR user_id = %d) AND (%s = "" OR email = %s) AND (%s = "" OR email LIKE %s) ORDER BY id DESC LIMIT %d OFFSET %d',
+				$table,
+				$filters[0],
+				$filters[1],
+				$filters[2],
+				$filters[3],
+				$filters[4],
+				$filters[5],
+				$filters[6],
+				$filters[7],
+				$filters[8],
+				$filters[9],
+				$filters[10],
+				$per_page,
+				$offset
+			),
+			ARRAY_A
+		);
 
 		$items = array();
 
@@ -422,7 +440,8 @@ class Oli_BIS_Repository {
 		$table = self::table();
 		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE product_id = %d AND variation_id = %d AND status = %s ORDER BY id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT * FROM %i WHERE product_id = %d AND variation_id = %d AND status = %s ORDER BY id ASC LIMIT %d',
+				$table,
 				absint( $product_id ),
 				absint( $variation_id ),
 				'queued',
@@ -460,7 +479,8 @@ class Oli_BIS_Repository {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$updated = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = %s, queued_at = %s WHERE product_id = %d AND variation_id = %d AND status = %s AND (notified_at IS NULL OR notified_at < %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'UPDATE %i SET status = %s, queued_at = %s WHERE product_id = %d AND variation_id = %d AND status = %s AND (notified_at IS NULL OR notified_at < %s)',
+				$table,
 				'queued',
 				$now,
 				absint( $product_id ),
@@ -490,7 +510,8 @@ class Oli_BIS_Repository {
 
 		$wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = %s, queued_at = NULL WHERE product_id = %d AND variation_id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'UPDATE %i SET status = %s, queued_at = NULL WHERE product_id = %d AND variation_id = %d AND status = %s',
+				$table,
 				'active',
 				absint( $product_id ),
 				absint( $variation_id ),
@@ -516,7 +537,8 @@ class Oli_BIS_Repository {
 
 		$deleted = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE status = %s AND created_at < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'DELETE FROM %i WHERE status = %s AND created_at < %s',
+				$table,
 				'pending',
 				$cutoff
 			)
@@ -540,7 +562,8 @@ class Oli_BIS_Repository {
 
 		$updated = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = %s, unsubscribed_at = %s WHERE email = %s AND status IN ('pending','active','queued')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE %i SET status = %s, unsubscribed_at = %s WHERE email = %s AND status IN ('pending','active','queued')",
+				$table,
 				'unsubscribed',
 				$now,
 				self::normalize_email( $email )
@@ -601,7 +624,7 @@ class Oli_BIS_Repository {
 		global $wpdb;
 
 		$table = self::table();
-		$rows  = $wpdb->get_results( "SELECT id, email, product_id, variation_id FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows  = $wpdb->get_results( $wpdb->prepare( 'SELECT id, email, product_id, variation_id FROM %i', $table ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$keys  = array();
 
 		if ( is_array( $rows ) ) {
@@ -633,13 +656,14 @@ class Oli_BIS_Repository {
 		if ( $source ) {
 			$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->prepare(
-					"SELECT legacy_id FROM {$table} WHERE legacy_source = %s AND legacy_id > 0", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					'SELECT legacy_id FROM %i WHERE legacy_source = %s AND legacy_id > 0',
+					$table,
 					$source
 				)
 			);
 		} else {
 			$rows = $wpdb->get_col( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				"SELECT legacy_id FROM {$table} WHERE legacy_id > 0" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->prepare( 'SELECT legacy_id FROM %i WHERE legacy_id > 0', $table )
 			);
 		}
 
@@ -721,7 +745,8 @@ class Oli_BIS_Repository {
 
 		$deleted = $wpdb->query( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"DELETE FROM {$table} WHERE status = %s AND notified_at IS NOT NULL AND notified_at < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'DELETE FROM %i WHERE status = %s AND notified_at IS NOT NULL AND notified_at < %s',
+				$table,
 				'notified',
 				$cutoff
 			)
@@ -742,8 +767,7 @@ class Oli_BIS_Repository {
 
 		$table = self::table();
 		$limit = absint( $limit );
-		$sql   = "SELECT DISTINCT product_id FROM {$table} ORDER BY product_id ASC LIMIT {$limit}";
-		$rows  = $wpdb->get_col( $sql ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		$rows  = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT product_id FROM %i ORDER BY product_id ASC LIMIT %d', $table, $limit ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		return is_array( $rows ) ? array_map( 'absint', $rows ) : array();
 	}
