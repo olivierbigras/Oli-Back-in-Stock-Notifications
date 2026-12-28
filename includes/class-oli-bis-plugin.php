@@ -45,7 +45,6 @@ class Oli_BIS_Plugin {
 	public function init() {
 		Oli_BIS_Installer::maybe_upgrade();
 
-		( new Oli_BIS_I18n() )->register();
 		( new Oli_BIS_Frontend() )->register();
 		( new Oli_BIS_Ajax() )->register();
 		( new Oli_BIS_My_Account() )->register();
