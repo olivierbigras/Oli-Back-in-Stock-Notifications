@@ -14,3 +14,6 @@ phpunit.xml* export-ignore
 package*.json export-ignore
 *.md export-ignore
 /.wordpress-org export-ignore
+
+# Aucun fichier Markdown dans le paquet de distribution.
+*.markdown export-ignore
