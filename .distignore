@@ -14,3 +14,4 @@ phpunit.xml*
 /composer.lock
 package*.json
 *.md
+/.wordpress-org
