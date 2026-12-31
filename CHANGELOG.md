@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.4 - 2026-12-31
+
+### Fixed
+
+- Notify me form templates now receive `product_id`, `variation_id`, `is_logged_in`, and the other renderer arguments, so `templates/form.php` no longer raises undefined-variable warnings. The product page, shortcode, and block all use this shared renderer.
+
 ## 0.1.3 - 2026-10-21
 
 ### Fixed
