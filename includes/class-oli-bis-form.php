@@ -59,6 +59,7 @@ class Oli_BIS_Form {
 				'count'        => Oli_BIS_Repository::count_for_product( $product->get_id() ),
 			);
 
+			extract( $args, EXTR_SKIP ); // phpcs:ignore WordPress.PHP.DontExtract.extract_extract -- Template files expect $product_id, $variation_id, $is_logged_in, and related keys as locals.
 			include $path;
 		}
 
